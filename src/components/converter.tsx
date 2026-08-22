@@ -90,10 +90,34 @@ export function Converter() {
     [runJob],
   );
 
+  const filesFromDataTransfer = (dt: DataTransfer): File[] => {
+    const files: File[] = [];
+    if (dt.items?.length) {
+      for (const item of Array.from(dt.items)) {
+        if (item.kind === "file") {
+          const file = item.getAsFile();
+          if (file) files.push(file);
+        }
+      }
+    }
+    if (files.length === 0) {
+      files.push(...Array.from(dt.files));
+    }
+    return files;
+  };
+
+  const onDragOver = (e: DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = "copy";
+    setDragging(true);
+  };
+
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
+    e.stopPropagation();
     setDragging(false);
-    void addFiles(e.dataTransfer.files);
+    void addFiles(filesFromDataTransfer(e.dataTransfer));
   };
 
   const clearDone = () => {
@@ -107,11 +131,18 @@ export function Converter() {
 
   return (
     <div className="flex w-full max-w-2xl flex-col gap-8">
-      <label
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragging(true);
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={() => inputRef.current?.click()}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            inputRef.current?.click();
+          }
         }}
+        onDragOver={onDragOver}
+        onDragEnter={onDragOver}
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
         className={`flex cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed px-6 py-16 text-center transition-colors ${
@@ -125,7 +156,7 @@ export function Converter() {
           type="file"
           accept=".cbz,application/vnd.comicbook+zip,application/zip"
           multiple
-          className="sr-only"
+          className="sr-only pointer-events-none"
           onChange={(e) => {
             if (e.target.files) void addFiles(e.target.files);
             e.target.value = "";
@@ -143,12 +174,15 @@ export function Converter() {
         </p>
         <button
           type="button"
-          onClick={() => inputRef.current?.click()}
+          onClick={(e) => {
+            e.stopPropagation();
+            inputRef.current?.click();
+          }}
           className="mt-2 rounded-full bg-zinc-900 px-5 py-2 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
         >
           Choose files
         </button>
-      </label>
+      </div>
 
       {jobs.length > 0 && (
         <div className="flex flex-col gap-3">
